@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "awdiscourse"
+version = "0.1.0"
+description = "Aither World Discourse — drive any Discourse forum from an agent over CLI, MCP, and HMAC-verified webhooks, with fail-closed write gates, OpenID Connect wiring, and Podman Quadlet deployment."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [{ name = "Aitherium", email = "hello@aitherium.com" }]
+keywords = ["discourse", "forum", "community", "mcp", "oidc", "webhooks", "agents"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+# Zero runtime dependencies: HTTP, JSON-RPC MCP, HMAC webhooks and Quadlet rendering all use stdlib.
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.urls]
+Homepage = "https://github.com/Aitherium/awdiscourse"
+Documentation = "https://aitherium.github.io/awdiscourse/"
+Repository = "https://github.com/Aitherium/awdiscourse.git"
+Issues = "https://github.com/Aitherium/awdiscourse/issues"
+
+[project.scripts]
+awdiscourse = "awdiscourse.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["awdiscourse"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["scripts/**", ".github/**"]

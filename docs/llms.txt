@@ -1,0 +1,44 @@
+# awdiscourse
+
+> Drive any Discourse forum from an agent — read threads, draft cited replies, verify webhooks, enforce FTC safeguards, and deploy with OIDC.
+
+Real-time chat rooms lose long-form RFCs, solved answers, and compliance history within hours, while wiring an agent straight into a forum with an admin key risks uninvited bot spam and mixing GPL server code into an agent runtime creates licensing and ops drift.
+
+## Install
+
+```
+pip install git+https://github.com/Aitherium/awdiscourse.git
+```
+
+## In Claude Code
+
+- mcp: `awdiscourse mcp`
+
+## Use it in 30 seconds
+
+Point it at any Discourse forum and let an agent search topics, summarize threads, draft cited replies, and stream verified webhook events over CLI or MCP.
+
+## Composes with
+
+- [awdk](https://aitherium.github.io/awdk/) — Build AI agent fleets — 3 lines, any backend, local or cloud.
+- [awiam](https://aitherium.github.io/awiam/) — Who is this caller? A directory and session store that fails honestly.
+- [awmail](https://aitherium.github.io/awmail/) — Give an agent an email address — send, and actually receive.
+- [awrelay](https://aitherium.github.io/awrelay/) — Portable agent messaging — findings, alerts, coordination.
+- [awdiscord](https://aitherium.github.io/awdiscord/) — Put any agent on Discord as a real bot, with an operator in the loop.
+- [awcrowd](https://aitherium.github.io/awcrowd/) — Ask your crowd, keep every answer, and ask the answers a question.
+- [awfind](https://aitherium.github.io/awfind/) — A portable search client — query, results, ranking.
+- [awbrain](https://aitherium.github.io/awbrain/) — Your history as a wiki of linked markdown — claims pinned to the evidence.
+- [awdecide](https://aitherium.github.io/awdecide/) — One typed-decision contract -- choice / score / bool with a probability -- over a ladder of backends you already run (rules, tiny local models, an LLM's logprobs), fail-closed, with a Brier ledger that resolves every decision against its outcome.
+- [awnest](https://aitherium.github.io/awnest/) — Prove there is a human before you let them into the nest.
+- [awlert](https://aitherium.github.io/awlert/) — Tamper-evident, Ed25519-signed and AES-256-GCM encrypted lifecycle alerts for services, container updates and atomic OS transitions.
+- [awwall](https://aitherium.github.io/awwall/) — Say what a workload may reach, and watch everything else fail closed.
+- [awseal](https://aitherium.github.io/awseal/) — Sign an artifact so a stranger can verify it.
+- [awnix](https://aitherium.github.io/awnix/) — A Linux you can hand to an agent — immutable x86_64 & ARM64 (aarch64) base, capabilities included.
+
+## Where it lives
+
+- Repo: https://github.com/Aitherium/awdiscourse
+- Docs: https://aitherium.github.io/awdiscourse/
+- Manifest (keys + the one-line adoption story): https://aitherium.github.io/awdiscourse/aither-manifest.json
+
+Everything Aitherium, in one file for agents: https://aitherium.com/llms.txt
