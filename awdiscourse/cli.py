@@ -688,6 +688,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--url", help="Discourse base URL (defaults to AWDISCOURSE_URL)")
     p.add_argument("--timeout", type=float, default=20.0)
+    p.add_argument("--self-test", action="store_true", help="Run hermetic end-to-end self-test")
     sub = p.add_subparsers(dest="command")
 
     p_st = sub.add_parser("self-test", help="Run hermetic end-to-end self-test")
@@ -859,6 +860,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if getattr(args, "self_test", False):
+        return self_test()
     if not getattr(args, "func", None):
         parser.print_help()
         return 2

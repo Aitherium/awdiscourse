@@ -13,6 +13,7 @@ import hmac
 import http.server
 import json
 import ssl
+import threading
 import urllib.error
 import urllib.request
 from typing import Any, Callable, Mapping
@@ -159,7 +160,10 @@ class FluxForwarder:
         timeout: float = 10.0,
         ssl_context: ssl.SSLContext | None = None,
     ) -> None:
-        self.endpoint_url = endpoint_url.strip()
+        url = (endpoint_url or "").strip()
+        if not url.startswith(("http://", "https://")):
+            raise ValueError(f"Flux endpoint_url must be http(s), got {endpoint_url!r}")
+        self.endpoint_url = url
         self._bearer_token = bearer_token.strip()
         self.timeout = float(timeout)
         self._ssl_context = ssl_context
@@ -184,8 +188,9 @@ class FluxForwarder:
                 return {"forwarded": True, "status": resp.status, "event_id": event.event_id}
         except urllib.error.HTTPError as exc:
             return {"forwarded": False, "status": exc.code, "event_id": event.event_id}
-        except urllib.error.URLError as exc:
-            return {"forwarded": False, "error": str(exc.reason), "event_id": event.event_id}
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            reason = getattr(exc, "reason", exc)
+            return {"forwarded": False, "error": str(reason), "event_id": event.event_id}
 
 
 class WebhookServer:
@@ -199,6 +204,7 @@ class WebhookServer:
         secret: str,
         on_event: Callable[[WebhookEvent], Any] | None = None,
         max_body_bytes: int = DEFAULT_MAX_BODY_BYTES,
+        max_received: int = 1000,
     ) -> None:
         if not secret or len(secret.strip()) < 12:
             raise ValueError(
@@ -209,7 +215,9 @@ class WebhookServer:
         self.secret = secret
         self.on_event = on_event
         self.max_body_bytes = int(max_body_bytes)
+        self.max_received = max(0, int(max_received))
         self.received: list[WebhookEvent] = []
+        self._lock = threading.Lock()
         self._httpd = self._build_server()
 
     @property
@@ -264,7 +272,11 @@ class WebhookServer:
                     self._reply(400, {"error": "invalid_payload", "detail": str(exc)})
                     return
 
-                parent.received.append(event)
+                if parent.max_received > 0:
+                    with parent._lock:
+                        parent.received.append(event)
+                        if len(parent.received) > parent.max_received:
+                            del parent.received[: len(parent.received) - parent.max_received]
                 forward_result = None
                 if parent.on_event is not None:
                     forward_result = parent.on_event(event)

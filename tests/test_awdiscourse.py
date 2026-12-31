@@ -14,7 +14,12 @@ import pytest
 
 from awdiscourse.cli import main as cli_main
 from awdiscourse.cli import self_test
-from awdiscourse.client import DiscourseClient, DiscourseError, DiscourseRateLimitError, strip_html
+from awdiscourse.client import (
+    DiscourseClient,
+    DiscourseError,
+    DiscourseRateLimitError,
+    strip_html,
+)
 from awdiscourse.gate import WriteGate, WriteGateDenied
 from awdiscourse.mcp_server import DiscourseMCPServer
 from awdiscourse.models import OidcConfig
@@ -684,3 +689,108 @@ def test_discourse_chat_api_webhooks_and_mcp(mock_discourse: _FixtureDiscourse):
     assert mcp_msgs["messages"][0]["id"] == 701
     with pytest.raises(WriteGateDenied):
         srv.call_tool("discourse_send_chat_message", {"channel_id": 2, "message": "nope"})
+
+
+def test_mcp_server_handles_malformed_frames_without_crashing(mock_discourse: _FixtureDiscourse):
+    client = DiscourseClient(mock_discourse.base_url)
+    srv = DiscourseMCPServer(client)
+
+    assert srv.handle_message(None)["error"]["code"] == -32600  # type: ignore[index]
+    assert srv.handle_message([1, 2])["error"]["code"] == -32600  # type: ignore[index]
+    assert srv.handle_message({"jsonrpc": "2.0", "id": 1})["error"]["code"] == -32600  # type: ignore[index]
+    bad_params = srv.handle_message(
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": ["not-a-dict"]}
+    )
+    assert bad_params is not None and bad_params["error"]["code"] == -32602
+    bad_args = srv.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {"name": "discourse_topic", "arguments": "not-a-dict"},
+        }
+    )
+    assert bad_args is not None and bad_args["error"]["code"] == -32602
+    bad_type = srv.handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {"name": "discourse_topic", "arguments": {"topic_id": None}},
+        }
+    )
+    assert bad_type is not None and bad_type["result"]["isError"] is True
+
+
+def test_webhook_received_history_is_bounded_and_flux_url_validated():
+    with pytest.raises(ValueError, match="http"):
+        FluxForwarder("file:///etc/passwd")
+
+    secret = "bounded-webhook-secret-key"
+    srv = WebhookServer("127.0.0.1", 0, secret=secret, max_received=2)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    addr = srv.server_address
+    try:
+        for i in range(4):
+            body = json.dumps({"post": {"id": i + 1, "topic_id": 10, "username": "u"}}).encode()
+            req = urllib.request.Request(
+                f"http://{addr[0]}:{addr[1]}/webhook",
+                data=body,
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Discourse-Event-Id": f"e-{i}",
+                    "X-Discourse-Event-Signature": compute_signature(body, secret),
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=5) as r:
+                assert r.status == 200
+        assert [ev.event_id for ev in srv.received] == ["e-2", "e-3"]
+    finally:
+        srv.shutdown()
+
+
+def test_quadlet_rejects_crlf_injection_and_cli_supports_self_test_flag():
+    with pytest.raises(ValueError, match="CR or LF"):
+        render_quadlets(
+            hostname="forums.example.com\nExec=/bin/evil",
+            developer_emails="admin@example.com",
+        )
+    assert cli_main(["--self-test"]) == 0
+
+
+def test_standalone_safeguards_egress_and_annual_report(tmp_path):
+    from awdiscourse.safeguards import (
+        DEFAULT_ALLOW_HOSTS,
+        compile_annual_report,
+        verify_egress_lock,
+    )
+
+    policy_file = tmp_path / "policy.json"
+    rules = [
+        {"pattern": host, "rule_type": "exact", "description": "local"}
+        for host in DEFAULT_ALLOW_HOSTS
+    ]
+    policy_file.write_text(json.dumps({"rules": rules}), encoding="utf-8")
+    egress = verify_egress_lock(policy_file)
+    assert egress["ok"] is True
+    assert egress["denied_violations"] == []
+
+    leaky = tmp_path / "leaky.json"
+    leaky.write_text(
+        json.dumps({"rules": [*rules, {"pattern": "api.openai.com", "rule_type": "exact"}]}),
+        encoding="utf-8",
+    )
+    bad = verify_egress_lock(leaky)
+    assert bad["ok"] is False
+    assert "api.openai.com" in bad["denied_violations"]
+
+    md = compile_annual_report(
+        firm_name="Acme CPA LLP",
+        period="2026",
+        access_review={"ok": True, "revoked_users": ["seasonal-1"], "checks": [{"passed": True}]},
+        egress_check=egress,
+    )
+    assert "Acme CPA LLP" in md and "16 CFR" in md
+
