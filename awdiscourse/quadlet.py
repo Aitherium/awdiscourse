@@ -64,6 +64,26 @@ def render_quadlets(
     """Render Podman Quadlet unit files + an `.env.example` template (zero hardcoded secrets)."""
     if mode not in ("standalone", "shared-infra"):
         raise ValueError(f"mode must be 'standalone' or 'shared-infra', got {mode!r}")
+    for field_name, field_val in (
+        ("hostname", hostname),
+        ("developer_emails", developer_emails),
+        ("network_name", network_name),
+        ("db_host", db_host),
+        ("db_name", db_name),
+        ("db_user", db_user),
+        ("redis_host", redis_host),
+        ("smtp_host", smtp_host),
+        ("oidc_issuer", oidc_issuer),
+        ("oidc_client_id", oidc_client_id),
+        ("discourse_image", discourse_image),
+        ("postgres_image", postgres_image),
+        ("valkey_image", valkey_image),
+        ("data_root", data_root),
+        ("env_file", env_file),
+        ("slice_name", slice_name),
+    ):
+        if "\r" in str(field_val) or "\n" in str(field_val):
+            raise ValueError(f"{field_name} must not contain CR or LF characters")
     host = hostname.strip().removeprefix("https://").removeprefix("http://").rstrip("/")
     if not host:
         raise ValueError("hostname must not be empty")

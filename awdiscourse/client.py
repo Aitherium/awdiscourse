@@ -21,7 +21,16 @@ import urllib.request
 from typing import Any
 
 from .gate import WriteGate
-from .models import Category, ChatChannel, ChatMessage, DraftReply, Post, SearchHit, SiteInfo, Topic
+from .models import (
+    Category,
+    ChatChannel,
+    ChatMessage,
+    DraftReply,
+    Post,
+    SearchHit,
+    SiteInfo,
+    Topic,
+)
 
 _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\n{3,}")
@@ -163,7 +172,14 @@ class DiscourseClient:
                     raw = resp.read().decode("utf-8", errors="replace")
                     if not raw.strip():
                         return {}
-                    return json.loads(raw)
+                    try:
+                        return json.loads(raw)
+                    except ValueError as exc:
+                        raise DiscourseError(
+                            f"Discourse {method} {rel} returned invalid JSON: {exc}",
+                            status=getattr(resp, "status", 200),
+                            body=raw[:300],
+                        ) from exc
             except urllib.error.HTTPError as exc:
                 body = ""
                 try:
@@ -186,22 +202,23 @@ class DiscourseClient:
                     status=exc.code,
                     body=body[:1000],
                 ) from exc
-            except urllib.error.URLError as exc:
-                raise DiscourseError(f"Discourse {method} {rel} unreachable: {exc.reason}") from exc
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                reason = getattr(exc, "reason", exc)
+                raise DiscourseError(f"Discourse {method} {rel} unreachable: {reason}") from exc
 
     @staticmethod
     def _parse_retry_after(exc: urllib.error.HTTPError, body: str) -> float:
         hdr = exc.headers.get("Retry-After") if exc.headers else None
         if hdr:
             try:
-                return float(hdr)
+                return max(0.0, float(hdr))
             except ValueError:
                 pass
         try:
             parsed = json.loads(body)
             wait = (parsed.get("extras") or {}).get("wait_seconds")
             if wait is not None:
-                return float(wait)
+                return max(0.0, float(wait))
         except Exception:
             pass
         return 1.0

@@ -72,6 +72,7 @@ from awdiscourse.signx import (  # noqa: E402
     log_signx_event_to_discourse,
     parse_signx_event,
 )
+
 awrise_store = pytest.importorskip("awrise.store")
 awrise_validate_record = awrise_store.validate_record
 awrouter_cli = pytest.importorskip("awrouter.cli")
@@ -109,6 +110,13 @@ def _is_loopback_url(url: str) -> bool:
 # --------------------------------------------------------------------------- #
 
 
+_SKIP_NO_BUNDLE = pytest.mark.skipif(
+    not BUNDLE_DIR.is_dir(),
+    reason="monorepo doikayt-smb-accounting deployment bundle not present in standalone checkout",
+)
+
+
+@_SKIP_NO_BUNDLE
 def test_bundle_discourse_quadlets_match_render_quadlets():
     expected = render_quadlets(
         hostname="portal.firm.example",
@@ -138,6 +146,7 @@ def test_bundle_discourse_quadlets_match_render_quadlets():
     assert "aither-zeroauthy.service" in dropin_text
 
 
+@_SKIP_NO_BUNDLE
 def test_bundle_zeroauthy_quadlet_containerfiles_and_compose():
     quadlets_dir = BUNDLE_DIR / "quadlets"
     za_text = (quadlets_dir / "aither-zeroauthy.container").read_text(encoding="utf-8")
@@ -202,6 +211,7 @@ def test_bundle_zeroauthy_quadlet_containerfiles_and_compose():
                     )
 
 
+@_SKIP_NO_BUNDLE
 def test_bundle_zeroauthy_seed_and_discourse_oidc_settings():
     seed_text = (BUNDLE_DIR / "zeroauthy" / "seed.yaml.example").read_text(encoding="utf-8")
     non_comment_lines = "\n".join(
@@ -261,6 +271,7 @@ def test_bundle_zeroauthy_seed_and_discourse_oidc_settings():
     assert disk_settings["openid_connect_groups_claim"] == SIGNX_ROLES_CLAIM
 
 
+@_SKIP_NO_BUNDLE
 def test_bundle_awrouter_two_tier_profiles_and_context_refusal():
     tier_a_path = BUNDLE_DIR / "awrouter" / "tier-a-cpu.json"
     tier_b_path = BUNDLE_DIR / "awrouter" / "tier-b-gpu.json"
@@ -304,6 +315,7 @@ def test_bundle_awrouter_two_tier_profiles_and_context_refusal():
         Resolver(reg_b).resolve("heavy-doc", prompt_chars=200_000)
 
 
+@_SKIP_NO_BUNDLE
 def test_bundle_awrise_schedules_validate():
     doc = json.loads(
         (BUNDLE_DIR / "awrise" / "safeguards-schedules.json").read_text(encoding="utf-8")
@@ -798,6 +810,7 @@ def test_ftc_april_seasonal_rolloff_and_empty_roles_and_negative_probe():
 # --------------------------------------------------------------------------- #
 
 
+@_SKIP_NO_BUNDLE
 def test_ftc_awwall_fail_closed_egress_and_cli_exit_codes(tmp_path: Path):
     policy_path = BUNDLE_DIR / "awwall" / "policy.json"
     policy_data = json.loads(policy_path.read_text(encoding="utf-8"))
@@ -920,6 +933,7 @@ def test_ftc_awwall_fail_closed_egress_and_cli_exit_codes(tmp_path: Path):
 # --------------------------------------------------------------------------- #
 
 
+@_SKIP_NO_BUNDLE
 def test_awbrain_survival_and_awseal_annual_report_verification(tmp_path: Path):
     # Copy sample-sops into non-dot path (awbrain skips dot-prefixed components like .DEPLOYMENT).
     sops_src = BUNDLE_DIR / "awbrain" / "sample-sops"
@@ -1070,6 +1084,7 @@ def test_signx_webhook_server_bounded_received_history(tmp_path: Path):
         srv.shutdown()
 
 
+@_SKIP_NO_BUNDLE
 def test_safeguards_report_access_review_json_and_exit_codes(tmp_path: Path):
     policy_path = BUNDLE_DIR / "awwall" / "policy.json"
 
@@ -1192,6 +1207,7 @@ def test_safeguards_report_access_review_json_and_exit_codes(tmp_path: Path):
     assert rc_missing_review == 2
 
 
+@_SKIP_NO_BUNDLE
 def test_bundle_compose_quadlet_entrypoint_tls_env_and_awwall_parity(tmp_path: Path):
     compose = yaml.safe_load((BUNDLE_DIR / "docker-compose.yml").read_text(encoding="utf-8"))
     services = compose["services"]

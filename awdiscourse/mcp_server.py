@@ -402,14 +402,30 @@ class DiscourseMCPServer:
             )
         raise KeyError(f"Unknown tool: {name!r}")
 
-    def handle_message(self, msg: dict[str, Any]) -> dict[str, Any] | None:
+    def handle_message(self, msg: Any) -> dict[str, Any] | None:
+        if not isinstance(msg, dict):
+            return {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32600, "message": "Invalid Request: frame must be a JSON object"},
+            }
         method = msg.get("method")
         req_id = msg.get("id")
-        params = msg.get("params") or {}
+        is_notification = "id" not in msg
+        params = msg.get("params")
+        if params is None:
+            params = {}
 
         # Notifications carry no id and expect no response.
-        if req_id is None and isinstance(method, str) and method.startswith("notifications/"):
+        if (is_notification or req_id is None) and isinstance(method, str) and method.startswith("notifications/"):
             return None
+
+        if not isinstance(method, str):
+            return None if is_notification else {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32600, "message": "Invalid Request: missing method"},
+            }
 
         if method == "initialize":
             return {
@@ -429,14 +445,28 @@ class DiscourseMCPServer:
             }
 
         if method == "ping":
-            return {"jsonrpc": "2.0", "id": req_id, "result": {}}
+            return None if is_notification else {"jsonrpc": "2.0", "id": req_id, "result": {}}
 
         if method == "tools/list":
             return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
 
         if method == "tools/call":
+            if not isinstance(params, dict):
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {"code": -32602, "message": "Invalid params: expected JSON object"},
+                }
             tname = str(params.get("name") or "")
-            targs = params.get("arguments") or {}
+            targs = params.get("arguments")
+            if targs is None:
+                targs = {}
+            if not isinstance(targs, dict):
+                return {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "error": {"code": -32602, "message": "Invalid params: arguments must be a JSON object"},
+                }
             try:
                 result = self.call_tool(tname, targs)
                 return {
@@ -449,7 +479,7 @@ class DiscourseMCPServer:
                         "isError": False,
                     },
                 }
-            except (WriteGateDenied, DiscourseError, ValueError, KeyError) as exc:
+            except (WriteGateDenied, DiscourseError, ValueError, KeyError, TypeError) as exc:
                 return {
                     "jsonrpc": "2.0",
                     "id": req_id,
@@ -459,7 +489,7 @@ class DiscourseMCPServer:
                     },
                 }
 
-        return {
+        return None if is_notification else {
             "jsonrpc": "2.0",
             "id": req_id,
             "error": {"code": -32601, "message": f"Method not found: {method!r}"},
