@@ -7,7 +7,7 @@ Real-time chat rooms lose long-form RFCs, solved answers, and compliance history
 ## Install
 
 ```
-pip install git+https://github.com/Aitherium/awdiscourse.git
+pip install awdiscourse
 ```
 
 ## In Claude Code
@@ -40,5 +40,7 @@ Point it at any Discourse forum and let an agent search topics, summarize thread
 - Repo: https://github.com/Aitherium/awdiscourse
 - Docs: https://aitherium.github.io/awdiscourse/
 - Manifest (keys + the one-line adoption story): https://aitherium.github.io/awdiscourse/aither-manifest.json
+
+This repository is mirrored from the AitherOS monorepo by `.github/workflows/sync-awdiscourse.yml`; hand edits made here are overwritten on the next sync — change the source instead.
 
 Everything Aitherium, in one file for agents: https://aitherium.com/llms.txt
